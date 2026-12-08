@@ -159,3 +159,39 @@ jobs:
 
       - name: Run shunit2 tests
         run: ./tests/tests.sh
+
+  bsd:
+    name: ${{ matrix.os }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: cpa.sh {0}  # zizmor: ignore[misfeature]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: freebsd, version: '15.1' }
+          - { os: openbsd, version: '8.0' }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up VM
+        uses: cross-platform-actions/action@30cde56b87a128507bebea9531205087890ee360 # v1.8.0
+        with:
+          operating_system: '${{ matrix.os }}'
+          version: '${{ matrix.version }}'
+
+      - name: Install curl and shunit2
+        run: |
+          case '${{ matrix.os }}' in
+            freebsd) sudo pkg install -y curl ;;
+            openbsd) sudo pkg_add -I curl ;;
+          esac
+          curl -fsSL -o shunit2 https://raw.githubusercontent.com/kward/shunit2/080159b303537888c5d41910b4d47a5002638e30/shunit2
+
+      - name: Run shunit2 tests
+        run: PATH="$PWD:$PATH" ./tests/tests.sh
