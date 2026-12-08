@@ -1,0 +1,51 @@
+name: BSD check
+on:
+  push:
+    branches: ['tmp/ci-*']
+permissions: {}
+jobs:
+  bsd:
+    name: ${{ matrix.os }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: cpa.sh {0}  # zizmor: ignore[misfeature]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: netbsd, version: '11.1' }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up VM
+        uses: cross-platform-actions/action@30cde56b87a128507bebea9531205087890ee360 # v1.8.0
+        with:
+          operating_system: '${{ matrix.os }}'
+          version: '${{ matrix.version }}'
+
+      - name: Install curl and shunit2
+        run: |
+          case '${{ matrix.os }}' in
+            freebsd) sudo pkg install -y curl ;;
+            netbsd) sudo pkgin -y install curl ;;
+            openbsd) sudo pkg_add -I curl ;;
+          esac
+          curl -fsSL -o shunit2 https://raw.githubusercontent.com/kward/shunit2/080159b303537888c5d41910b4d47a5002638e30/shunit2
+
+      - name: Diagnose encoding
+        run: |
+          locale
+          locale -a | head -20
+          printf 'raw UTF8 wcurl output:\n'
+          ./wcurl --dry-run 'example.com/パーセント' 2>&1 | od -An -tx1c
+          printf 'encoded UTF8 wcurl output:\n'
+          ./wcurl --dry-run 'example.com/%E3%83%91' 2>&1 | od -An -tx1c
+          printf 'shell and grep:\n'
+          printf 'パーセント\n' | grep -F 'パーセント' && echo grep-ok
+      - name: Run shunit2 tests
+        run: PATH="$PWD:$PATH" ./tests/tests.sh
